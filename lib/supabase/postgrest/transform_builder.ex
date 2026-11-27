@@ -193,29 +193,24 @@ defmodule Supabase.PostgREST.TransformBuilder do
   @impl true
   def explain(%Request{} = b, opts \\ []) do
     format =
-      opts
-      |> Keyword.get(:format, :text)
-      |> then(fn format ->
-        if format in [:json, :text] do
-          "+#{format};"
-        else
-          "+text;"
-        end
-      end)
+      case Keyword.get(opts, :format) do
+        :json -> "json"
+        :text -> "text"
+        _ -> "text"
+      end
 
     opts =
       @explain_default
-      |> Keyword.merge(opts)
-      |> Enum.filter(&elem(&1, 1))
+      |> Keyword.merge(Keyword.take(opts, Keyword.keys(@explain_default)))
+      |> Enum.reject(fn {_key, value} -> value in [false, nil] end)
       |> Enum.map_join("|", &elem(&1, 0))
-      |> then(&"options:#{&1}")
 
     # postgrest-ex sends always only one Accept header
     # and always sets a default (application/json)
     accept_header = Helpers.get_header(b.headers, "accept") || "application/json"
-    for_mediatype = "for=#{accept_header}"
+    for_mediatype = "for=\"#{accept_header}\""
 
-    plan = "application/vnd.pgrst.plan#{format};#{for_mediatype};#{opts}"
+    plan = "application/vnd.pgrst.plan+#{format}; #{for_mediatype}; options=#{opts};"
 
     Request.with_headers(b, %{"accept" => plan})
   end
@@ -268,14 +263,14 @@ defmodule Supabase.PostgREST.TransformBuilder do
 
   ## Examples
       iex> PostgREST.max_affected(builder, 10)
-      %Supabase.Fetcher.Request{headers: %{"prefer" => "max-affected=10"}}
+      %Supabase.Fetcher.Request{headers: %{"prefer" => "handling=strict,max-affected=10"}}
 
   ## See also
   - PostgREST affected rows limit: https://docs.postgrest.org/en/stable/references/api/preferences.html#max-affected
   """
   @impl true
   def max_affected(%Request{} = b, value) when is_integer(value) and value > 0 do
-    Request.merge_req_header(b, "prefer", "max-affected=#{value}", with: ",")
+    Request.merge_req_header(b, "prefer", "handling=strict,max-affected=#{value}", with: ",")
   end
 
   @doc """

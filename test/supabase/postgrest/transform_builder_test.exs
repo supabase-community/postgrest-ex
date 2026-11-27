@@ -168,58 +168,74 @@ defmodule Supabase.PostgREST.TransformBuilderTest do
 
   describe "explain/2" do
     test "sets explain header with default options", %{request: request} do
-      # Set a default accept header as the function expects one
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "application/vnd.pgrst.plan+text"
-      assert get_header(result.headers, "accept") =~ "for=application/json"
-      assert get_header(result.headers, "accept") =~ "options:"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"application/json\"; options=;"
     end
 
     test "includes analyze option when true", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request, analyze: true)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "analyze"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"application/json\"; options=analyze;"
     end
 
     test "includes multiple options when specified", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request, analyze: true, verbose: true, buffers: true)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "analyze"
-      assert get_header(result.headers, "accept") =~ "verbose"
-      assert get_header(result.headers, "accept") =~ "buffers"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"application/json\"; options=analyze|verbose|buffers;"
     end
 
     test "excludes false options", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request, analyze: false, verbose: true)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "verbose"
-      refute get_header(result.headers, "accept") =~ "analyze"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"application/json\"; options=verbose;"
     end
 
     test "sets json format when specified", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request, format: :json)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "application/vnd.pgrst.plan+json"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+json; for=\"application/json\"; options=;"
+    end
+
+    test "does not include format in options", %{request: request} do
+      request = Request.with_headers(request, %{"accept" => "application/json"})
+      result = TransformBuilder.explain(request, format: :json, analyze: true)
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+json; for=\"application/json\"; options=analyze;"
     end
 
     test "defaults to text format for invalid format", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "application/json"})
       result = TransformBuilder.explain(request, format: :invalid)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "application/vnd.pgrst.plan+text"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"application/json\"; options=;"
     end
 
     test "preserves original accept header in for parameter", %{request: request} do
       request = Request.with_headers(request, %{"accept" => "text/csv"})
       result = TransformBuilder.explain(request)
       assert %Request{} = result
-      assert get_header(result.headers, "accept") =~ "for=text/csv"
+
+      assert get_header(result.headers, "accept") ==
+               "application/vnd.pgrst.plan+text; for=\"text/csv\"; options=;"
     end
   end
 
@@ -242,13 +258,15 @@ defmodule Supabase.PostgREST.TransformBuilderTest do
     test "adds max-affected to prefer header", %{request: request} do
       result = TransformBuilder.max_affected(request, 10)
       assert %Request{} = result
-      assert get_header(result.headers, "prefer") == "max-affected=10"
+      assert get_header(result.headers, "prefer") == "handling=strict,max-affected=10"
     end
 
     test "merges with existing prefer header", %{request: request} do
       request = Request.with_headers(request, %{"prefer" => "return=minimal"})
       result = TransformBuilder.max_affected(request, 5)
-      assert get_header(result.headers, "prefer") == "return=minimal,max-affected=5"
+
+      assert get_header(result.headers, "prefer") ==
+               "return=minimal,handling=strict,max-affected=5"
     end
   end
 
