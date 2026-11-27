@@ -26,6 +26,24 @@ defmodule Supabase.PostgREST.QueryBuilderTest do
       assert {"select", "id,name,email"} in query
     end
 
+    test "selects raw expressions and removes whitespace outside quoted identifiers", %{
+      request: request
+    } do
+      result = QueryBuilder.select(request, "id, full_name, \"first name\", email")
+
+      assert %Request{query: query} = result
+      assert {"select", "id,full_name,\"first name\",email"} = List.keyfind(query, "select", 0)
+    end
+
+    test "removes whitespace from list expressions outside quoted identifiers", %{
+      request: request
+    } do
+      result = QueryBuilder.select(request, ["id", " full_name ", "\"first name\"", " email"])
+
+      assert %Request{query: query} = result
+      assert {"select", "id,full_name,\"first name\",email"} = List.keyfind(query, "select", 0)
+    end
+
     test "sets method to GET when returning is true", %{request: request} do
       result = QueryBuilder.select(request, "*", returning: true)
       assert %Request{method: :get} = result
@@ -40,6 +58,14 @@ defmodule Supabase.PostgREST.QueryBuilderTest do
       result = QueryBuilder.select(request, "*", count: :planned)
       assert %Request{headers: headers} = result
       assert get_header(headers, "prefer") == "count=planned"
+    end
+
+    test "appends count preference to an existing prefer header", %{request: request} do
+      request = Request.with_headers(request, %{"prefer" => "return=minimal"})
+      result = QueryBuilder.select(request, "*")
+
+      assert %Request{headers: headers} = result
+      assert get_header(headers, "prefer") == "return=minimal,count=exact"
     end
 
     test "handles empty column list", %{request: request} do
