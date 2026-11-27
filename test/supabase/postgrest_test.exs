@@ -138,6 +138,14 @@ defmodule Supabase.PostgRESTTest do
       assert %Request{query: [{"id", "eq.123"}]} = PostgREST.eq(fb, "id", 123)
     end
 
+    test "filter function adds an operator and formatted operand", %{builder: fb} do
+      assert %Request{query: [{"id", "eq.5"}]} = PostgREST.filter(fb, "id", :eq, 5)
+      assert %Request{query: [{"id", "in.(1,2)"}]} = PostgREST.filter(fb, "id", :in, [1, 2])
+
+      assert %Request{query: [{"deleted_at", "is.null"}]} =
+               PostgREST.filter(fb, "deleted_at", :is, nil)
+    end
+
     test "neq function adds a not-equal filter", %{builder: fb} do
       assert %Request{query: [{"status", "neq.inactive"}]} =
                PostgREST.neq(fb, "status", "inactive")

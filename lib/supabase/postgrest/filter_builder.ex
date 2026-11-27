@@ -66,8 +66,8 @@ defmodule Supabase.PostgREST.FilterBuilder do
   @impl true
   def filter(%Request{} = b, column, op, value)
       when is_binary(column) and is_filter_op(op) do
-    condition = process_condition({op, column, value})
-    Request.with_query(b, %{column => condition})
+    operand = format_operand(op, value)
+    Request.with_query(b, %{column => "#{op}.#{operand}"})
   end
 
   @doc """
@@ -222,7 +222,7 @@ defmodule Supabase.PostgREST.FilterBuilder do
       any -> Enum.join([op <> "(any)", "{#{Enum.join(values, ",")}}"], ".")
       true -> Enum.join([op, "{#{Enum.join(values, ",")}}"], ".")
     end
-    |> then(&(column <> "=" <> &1))
+    |> then(&(column <> "." <> &1))
   end
 
   def process_condition({op, column, value, lang: lang}) when is_fts_op(op) do
@@ -230,20 +230,21 @@ defmodule Supabase.PostgREST.FilterBuilder do
   end
 
   def process_condition({op, column, value}) when is_filter_op(op) do
-    formatted_value =
-      case {op, value} do
-        {:in, values} when is_list(values) -> "(#{Enum.join(values, ",")})"
-        {:is, nil} -> "null"
-        {_, values} when is_list(values) -> "[#{Enum.join(values, ",")}]"
-        {_, v} -> v
-      end
-
-    Enum.join([column, op, formatted_value], ".")
+    "#{column}.#{op}.#{format_operand(op, value)}"
   end
 
   # Handle between operator separately
   def process_condition({:between, column, [from, to]}) do
     "#{column}.between.[#{from},#{to}]"
+  end
+
+  defp format_operand(op, value) do
+    case {op, value} do
+      {:in, values} when is_list(values) -> "(#{Enum.join(values, ",")})"
+      {:is, nil} -> "null"
+      {_, values} when is_list(values) -> "[#{Enum.join(values, ",")}]"
+      {_, scalar} -> to_string(scalar)
+    end
   end
 
   @doc """
