@@ -555,11 +555,7 @@ defmodule Supabase.PostgREST.FilterBuilder do
   @impl true
   def within(%Request{} = f, column, values)
       when is_binary(column) and is_list(values) do
-    values =
-      Enum.map_join(values, ",", fn v ->
-        if String.match?(v, ~r/[,()]/), do: "#{to_string(v)}", else: to_string(v)
-      end)
-
+    values = encode_in_values(values)
     Request.with_query(f, %{column => "in.(#{values})"})
   end
 
@@ -581,8 +577,20 @@ defmodule Supabase.PostgREST.FilterBuilder do
   @impl true
   def not_in(%Request{} = f, column, values)
       when is_binary(column) and is_list(values) do
-    values = Enum.map_join(values, ",", &to_string/1)
+    values = encode_in_values(values)
     Request.with_query(f, %{column => "not.in.(#{values})"})
+  end
+
+  defp encode_in_values(values) do
+    values
+    |> Enum.uniq()
+    |> Enum.map_join(",", fn
+      value when is_binary(value) ->
+        if String.match?(value, ~r/[,()]/), do: "\"#{value}\"", else: value
+
+      value ->
+        to_string(value)
+    end)
   end
 
   @doc """
