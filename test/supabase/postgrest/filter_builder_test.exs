@@ -55,14 +55,14 @@ defmodule Supabase.PostgREST.FilterBuilderTest do
     result =
       process_condition({:eq, "tags", ["elixir", "phoenix"], any: true})
 
-    assert result == "tags=eq(any).{elixir,phoenix}"
+    assert result == "tags.eq(any).{elixir,phoenix}"
   end
 
   test "process all modifier condition" do
     result =
       process_condition({:like, "tags", ["*backend*", "*frontend*"], all: true})
 
-    assert result == "tags=like(all).{*backend*,*frontend*}"
+    assert result == "tags.like(all).{*backend*,*frontend*}"
   end
 
   test "process empty and condition" do
@@ -109,7 +109,7 @@ defmodule Supabase.PostgREST.FilterBuilderTest do
         )
 
       assert result ==
-               "and(roles=eq(any).{admin,editor},not.permissions=eq(all).{delete,archive})"
+               "and(roles.eq(any).{admin,editor},not.permissions.eq(all).{delete,archive})"
     end
 
     test "handles mixed operator types" do

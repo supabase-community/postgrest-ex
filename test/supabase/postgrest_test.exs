@@ -138,6 +138,14 @@ defmodule Supabase.PostgRESTTest do
       assert %Request{query: [{"id", "eq.123"}]} = PostgREST.eq(fb, "id", 123)
     end
 
+    test "filter function adds an operator and formatted operand", %{builder: fb} do
+      assert %Request{query: [{"id", "eq.5"}]} = PostgREST.filter(fb, "id", :eq, 5)
+      assert %Request{query: [{"id", "in.(1,2)"}]} = PostgREST.filter(fb, "id", :in, [1, 2])
+
+      assert %Request{query: [{"deleted_at", "is.null"}]} =
+               PostgREST.filter(fb, "deleted_at", :is, nil)
+    end
+
     test "neq function adds a not-equal filter", %{builder: fb} do
       assert %Request{query: [{"status", "neq.inactive"}]} =
                PostgREST.neq(fb, "status", "inactive")
@@ -171,6 +179,42 @@ defmodule Supabase.PostgRESTTest do
     test "not_in function negates a within filter", %{builder: fb} do
       assert %Request{query: [{"status", "not.in.(archived,deleted)"}]} =
                PostgREST.not_in(fb, "status", ["archived", "deleted"])
+    end
+
+    test "within and not_in deduplicate values", %{builder: fb} do
+      assert %Request{query: [{"status", "in.(active,pending)"}]} =
+               PostgREST.within(fb, "status", ["active", "pending", "active"])
+
+      assert %Request{query: [{"status", "not.in.(active,pending)"}]} =
+               PostgREST.not_in(fb, "status", ["active", "pending", "active"])
+    end
+
+    test "within and not_in quote strings with reserved characters", %{builder: fb} do
+      values = ["value,with,comma", "value(with)parentheses", "value,(with)both"]
+
+      assert %Request{
+               query: [
+                 {"status",
+                  "in.(\"value,with,comma\",\"value(with)parentheses\",\"value,(with)both\")"}
+               ]
+             } = PostgREST.within(fb, "status", values)
+
+      assert %Request{
+               query: [
+                 {"status",
+                  "not.in.(\"value,with,comma\",\"value(with)parentheses\",\"value,(with)both\")"}
+               ]
+             } = PostgREST.not_in(fb, "status", values)
+    end
+
+    test "within and not_in render non-string values without quotes", %{builder: fb} do
+      values = [1, :active, 1, :active]
+
+      assert %Request{query: [{"status", "in.(1,active)"}]} =
+               PostgREST.within(fb, "status", values)
+
+      assert %Request{query: [{"status", "not.in.(1,active)"}]} =
+               PostgREST.not_in(fb, "status", values)
     end
 
     test "is_distinct function filters with IS DISTINCT FROM", %{builder: fb} do

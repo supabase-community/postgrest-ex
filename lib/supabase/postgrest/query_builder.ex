@@ -19,7 +19,7 @@ defmodule Supabase.PostgREST.QueryBuilder do
 
   ## Parameters
   - `builder`: The `Supabase.Fetcher.Request` instance.
-  - `columns`: A list of column names to fetch or '*' for all columns.
+  - `columns`: A list of column names, a select expression, or '*' for all columns.
   - `opts`: Options such as `:count` and `:returning`.
 
   ## Examples
@@ -40,15 +40,21 @@ defmodule Supabase.PostgREST.QueryBuilder do
     do_select(b, Enum.join(columns, ","), opts)
   end
 
+  def select(%Request{} = b, columns, opts)
+      when is_binary(columns) do
+    do_select(b, columns, opts)
+  end
+
   @spec do_select(Request.t(), String.t(), keyword) :: Request.t()
   defp do_select(%Request{} = b, columns, opts) do
     count = Keyword.get(opts, :count, :exact)
     returning = Keyword.get(opts, :returning, false)
+    columns = clean_select_whitespace(columns)
 
     b
     |> Request.with_method(:get)
     |> Request.with_query(%{"select" => columns})
-    |> Request.with_headers(%{"prefer" => "count=#{count}"})
+    |> Request.merge_req_header("prefer", "count=#{count}", with: ",")
     |> then(fn builder ->
       if returning do
         Request.with_method(builder, :get)
@@ -56,6 +62,30 @@ defmodule Supabase.PostgREST.QueryBuilder do
         Request.with_method(builder, :head)
       end
     end)
+  end
+
+  defp clean_select_whitespace(columns) do
+    {_, cleaned} =
+      columns
+      |> String.graphemes()
+      |> Enum.reduce({false, []}, fn
+        "\"", {quoted?, acc} ->
+          {!quoted?, ["\"" | acc]}
+
+        character, {true, acc} ->
+          {true, [character | acc]}
+
+        character, {false, acc} ->
+          if String.trim(character) == "" do
+            {false, acc}
+          else
+            {false, [character | acc]}
+          end
+      end)
+
+    cleaned
+    |> Enum.reverse()
+    |> Enum.join()
   end
 
   @doc """

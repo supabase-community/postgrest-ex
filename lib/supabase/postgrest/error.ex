@@ -14,14 +14,14 @@ defmodule Supabase.PostgREST.Error do
     metadata =
       Map.merge(metadata, %{
         resp_status: resp.status,
-        database_error_hint: body[:hint],
-        database_error_code: body[:code],
-        database_error_detail: body[:details]
+        database_error_hint: body_value(body, :hint),
+        database_error_code: body_value(body, :code),
+        database_error_detail: body_value(body, :details)
       })
 
     Supabase.Error.new(
       code: :database_error,
-      message: body[:message],
+      message: body_value(body, :message),
       service: :database,
       metadata: metadata
     )
@@ -29,5 +29,9 @@ defmodule Supabase.PostgREST.Error do
 
   def from(%Response{} = resp, %Request{} = ctx) do
     HTTPErrorParser.from(resp, ctx)
+  end
+
+  defp body_value(body, key) do
+    Map.get(body, Atom.to_string(key), Map.get(body, key))
   end
 end
